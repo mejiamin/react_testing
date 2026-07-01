@@ -1,0 +1,44 @@
+.card {
+  max-width: 360px;
+  padding: 24px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e6e6ec;
+  box-shadow: 0 2px 8px rgba(20, 20, 40, 0.06);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #1c1c28;
+}
+
+.subtitle {
+  margin: 0 0 16px;
+  font-size: 0.95rem;
+  color: #5b5b6b;
+  line-height: 1.4;
+}
+
+.button {
+  border: none;
+  border-radius: 8px;
+  padding: 10px 18px;
+  background: #4338ca;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.button:hover {
+  background: #362da3;
+}
+
+.button:focus-visible {
+  outline: 2px solid #4338ca;
+  outline-offset: 2px;
+}

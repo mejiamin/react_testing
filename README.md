@@ -1,46 +1,191 @@
-# Getting Started with Create React App
+# Тестирование React-компонентов: Jest + React Testing Library
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Курс из **6 уроков**. Стек: React + Create React App + TypeScript + CSS Modules.
+Каждый урок — это рабочий компонент (`.tsx`), его стили (`.module.css`) и файл
+тестов (`.test.tsx`), которые лежат рядом в `src/*`.
 
-## Available Scripts
+CRA уже включает Jest и `@testing-library/react` "из коробки" — ничего
+дополнительно настраивать не нужно, кроме `@testing-library/user-event`
+(см. раздел [Установка](#установка) ниже).
 
-In the project directory, you can run:
+## Содержание
 
-### `npm start`
+| № | Урок | Тема | Файлы |
+|---|------|------|-------|
+| 1 | **👉 Базовый рендеринг и запросы** | `render`, `screen`, `getBy/queryBy/findBy` | `components/greeting/Greeting.*` |
+| 2 | **Пользовательские взаимодействия** | `userEvent`, клики, состояние | `components/counter/Counter.*` |
+| 3 | **Асинхронность и моки** | `findBy`, `waitFor`, `jest.mock`, `fetch` | `components/userProfile/UserProfile.*` |
+| 4 | **Формы и валидация** | контролируемые поля, `jest.fn()` | `components/loginForm/LoginForm.*` |
+| 5 | **Context и кастомные хуки** | `Provider`, `wrapper`, `renderHook` | `components/theme/Theme*` |
+| 6 | **Снэпшоты и best practices** | `toMatchSnapshot`, приоритет запросов | `components/card/Card.*` |
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+---
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+## 🚀 Быстрый старт
 
-### `npm test`
+### Установка зависимостей
+```bash
+npm install
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+### Запуск в режиме разработки
+```bash
+npm start
+```
 
-### `npm run build`
+---
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Установка (устаноавлена!)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+В проекте, где уже есть CRA + TypeScript, дополнительно нужен только
+`user-event` (рендер и матчеры `jest-dom` в CRA уже подключены через
+`src/setupTests.ts`):
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+```bash
+npm install --save-dev @testing-library/user-event
+```
 
-### `npm run eject`
+Запуск всех тестов:
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+```bash
+npm test                 # интерактивный watch-режим (стандарт CRA)
+npm test -- --watchAll=false   # один прогон, как в CI
+npm test -- --coverage   # с отчётом о покрытии
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+---
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+## Урок 1: Базовый рендеринг и запросы
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+**Файлы:** `Greeting.tsx`, `Greeting.module.css`, `Greeting.test.tsx`
 
-## Learn More
+Компонент показывает разный текст в зависимости от пропа `name` —
+удобная отправная точка, чтобы разобрать сам механизм теста.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+Каждый тест RTL обычно состоит из трёх шагов:
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+```tsx
+// 1. рендерим
+render(<Greeting name="Анна" />);
+// 2. находим
+const heading = screen.getByRole('heading', { name: 'Привет, Анна!' });
+// 3. проверяем
+expect(heading).toBeInTheDocument();
+```
+
+Ключевая идея — **семейство запросов** `screen.getBy*`:
+
+| Префикс | Когда использовать |
+|---|---|
+| `getBy...` | Элемент должен существовать сейчас. Бросает ошибку, если не найден. |
+| `queryBy...` | Проверка **отсутствия** элемента — возвращает `null` вместо ошибки. |
+| `findBy...` | Элемент появится асинхронно — возвращает Promise (см. урок 3). |
+
+И сами селекторы, от предпочтительных к крайним:
+`getByRole` → `getByLabelText` → `getByText` → `getByTestId`.
+`getByRole` ближе всего к тому, что видит реальный пользователь и
+screen-reader, поэтому он в приоритете.
+
+---
+
+### 1 Шаг: Greeting.tsx
+
+**`src/components/greeting/Greeting.tsx`**
+
+```tsx
+import styles from './Greeting.module.css';
+
+interface GreetingProps {
+  /** Имя пользователя. Если не передано — 
+   * компонент покажет состояние "гостя" */
+  name?: string;
+}
+
+export const Greeting = ({ name }: GreetingProps) => {
+  const isGuest = !name;
+
+  return (
+    <section className={styles.card} data-testid="greeting-card">
+      <h1 className={styles.title}>
+        {isGuest ? 'Здравствуйте, гость!' : `Привет, ${name}!`}
+      </h1>
+      <p className={styles.subtitle}>
+        {isGuest
+          ? 'Войдите, чтобы увидеть персональные рекомендации.'
+          : 'Рады видеть вас снова.'}
+      </p>
+      <button className={styles.button} type="button">
+        {isGuest ? 'Войти' : 'Перейти в профиль'}
+      </button>
+    </section>
+  );
+}
+```
+
+---
+
+### 2 Шаг: Greeting.test.tsx
+
+**`src/components/greeting/Greeting.test.tsx`**
+
+```tsx
+import { render, screen } from '@testing-library/react';
+import { Greeting } from './Greeting';
+
+describe('Урок 1: Greeting — базовый рендеринг и запросы', () => {
+  test('показывает приветствие гостя, если имя не передано', () => {
+    render(<Greeting />);
+
+    // getByRole — предпочтительный способ находить элементы:
+    // он проверяет то, что реально видит пользователь и screen-reader.
+    expect(
+      screen.getByRole('heading', { name: /здравствуйте, гость/i })
+    ).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: /войти/i })
+      ).toBeInTheDocument();
+  });
+
+  test('показывает персональное приветствие, если имя передано', () => {
+    render(<Greeting name="Анна" />);
+
+    expect(
+      screen.getByRole('heading', { name: 'Привет, Анна!' })
+    ).toBeInTheDocument();
+
+    expect(
+      screen.getByRole('button', { name: /перейти в профиль/i })
+    ).toBeInTheDocument();
+  });
+
+  test('queryBy — правильный способ проверить ОТСУТСТВИЕ элемента', () => {
+    render(<Greeting name="Анна" />);
+
+    // getBy* выбросит ошибку, если элемент не найден — для проверки
+    // отсутствия используем queryBy*, который вернёт null.
+    expect(screen.queryByText(/войдите, чтобы увидеть/i)
+      ).not.toBeInTheDocument();
+  });
+
+  test(
+    'data-testid — запасной вариант, когда нет доступной роли/текста', 
+  () => {
+    render(<Greeting />);
+    expect(screen.getByTestId('greeting-card')).toBeInTheDocument();
+  });
+});
+```
+
+---
+
+## Шпаргалка: частые матчеры `jest-dom`
+
+```ts
+toBeInTheDocument()
+toBeVisible()
+toBeDisabled() / toBeEnabled()
+toHaveTextContent('текст')
+toHaveAttribute('data-theme', 'dark')
+toHaveBeenCalledWith(arg1, arg2)
+toHaveBeenCalledTimes(n)
+```
