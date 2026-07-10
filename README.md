@@ -55,125 +55,135 @@ npm test -- --coverage   # с отчётом о покрытии
 
 ---
 
-## Урок 1: Базовый рендеринг и запросы
+## Урок 2: Пользовательские взаимодействия
 
-**Файлы:** `Greeting.tsx`, `Greeting.module.css`, `Greeting.test.tsx`
+**Файлы:** `Counter.tsx`, `Counter.module.css`, `Counter.test.tsx`
 
-Компонент показывает разный текст в зависимости от пропа `name` —
-удобная отправная точка, чтобы разобрать сам механизм теста.
-
-Каждый тест RTL обычно состоит из трёх шагов:
+Здесь добавляется кликабельный счётчик и библиотека `@testing-library/user-event`,
+которая имитирует поведение реального пользователя точнее, чем низкоуровневый
+`fireEvent` (правильная последовательность событий `pointerdown` → `mouseup` →
+`click`, фокус и т.д.).
 
 ```tsx
-// 1. рендерим
-render(<Greeting name="Анна" />);
-// 2. находим
-const heading = screen.getByRole('heading', { name: 'Привет, Анна!' });
-// 3. проверяем
-expect(heading).toBeInTheDocument();
+const user = userEvent.setup();          // создаём "сессию" пользователя
+render(<Counter />);
+
+await user.click(screen.getByRole('button', { name: 'Увеличить' })); // клик
+expect(screen.getByText('1')).toBeInTheDocument();
 ```
 
-Ключевая идея — **семейство запросов** `screen.getBy*`:
+Важно: методы `user-event` **асинхронные** — всегда ставьте `await`.
 
-| Префикс | Когда использовать |
-|---|---|
-| `getBy...` | Элемент должен существовать сейчас. Бросает ошибку, если не найден. |
-| `queryBy...` | Проверка **отсутствия** элемента — возвращает `null` вместо ошибки. |
-| `findBy...` | Элемент появится асинхронно — возвращает Promise (см. урок 3). |
-
-И сами селекторы, от предпочтительных к крайним:
-`getByRole` → `getByLabelText` → `getByText` → `getByTestId`.
-`getByRole` ближе всего к тому, что видит реальный пользователь и
-screen-reader, поэтому он в приоритете.
+Также в уроке показано, как проверять `disabled`-состояние через матчеры
+`jest-dom`: `toBeDisabled()` / `toBeEnabled()`.
 
 ---
 
-### 1 Шаг: Greeting.tsx
+### 1 Шаг: Counter.tsx
 
-**`src/components/greeting/Greeting.tsx`**
+**`src/components/counter/Counter.tsx`**
 
 ```tsx
-import styles from './Greeting.module.css';
+import { useState } from 'react';
+import styles from './Counter.module.css';
 
-interface GreetingProps {
-  /** Имя пользователя. Если не передано — 
-   * компонент покажет состояние "гостя" */
-  name?: string;
+interface CounterProps {
+  initial?: number;
+  step?: number;
 }
 
-export const Greeting = ({ name }: GreetingProps) => {
-  const isGuest = !name;
+export const Counter = ({ initial = 0, step = 1 }: CounterProps) => {
+  const [count, setCount] = useState(initial);
 
   return (
-    <section className={styles.card} data-testid="greeting-card">
-      <h1 className={styles.title}>
-        {isGuest ? 'Здравствуйте, гость!' : `Привет, ${name}!`}
-      </h1>
-      <p className={styles.subtitle}>
-        {isGuest
-          ? 'Войдите, чтобы увидеть персональные рекомендации.'
-          : 'Рады видеть вас снова.'}
-      </p>
-      <button className={styles.button} type="button">
-        {isGuest ? 'Войти' : 'Перейти в профиль'}
+    <div className={styles.wrapper} data-testid="counter">
+      <button
+        className={styles.iconButton}
+        type="button"
+        aria-label="Уменьшить"
+        onClick={() => setCount((c) => c - step)}
+      >
+        −
       </button>
-    </section>
+
+      <span className={styles.value} aria-live="polite">
+        {count}
+      </span>
+
+      <button
+        className={styles.iconButton}
+        type="button"
+        aria-label="Увеличить"
+        onClick={() => setCount((c) => c + step)}
+      >
+        +
+      </button>
+
+      <button
+        className={styles.reset}
+        type="button"
+        onClick={() => setCount(initial)}
+        disabled={count === initial}
+      >
+        Сбросить
+      </button>
+    </div>
   );
 }
 ```
 
 ---
 
-### 2 Шаг: Greeting.test.tsx
+### 2 Шаг: Counter.test.tsx
 
-**`src/components/greeting/Greeting.test.tsx`**
+**`src/components/counter/Counter.test.tsx`**
 
 ```tsx
+import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { Greeting } from './Greeting';
+import userEvent from '@testing-library/user-event';
+import { Counter } from './Counter';
 
-describe('Урок 1: Greeting — базовый рендеринг и запросы', () => {
-  test('показывает приветствие гостя, если имя не передано', () => {
-    render(<Greeting />);
+describe('Урок 2: Counter — userEvent', () => {
+  test('увеличивает счётчик по клику', async () => {
+    // setup() из user-event v14 настраивает имитацию реального
+    // пользователя точнее, чем fireEvent (события focus, pointer и т.д.)
+    const user = userEvent.setup();
+    render(<Counter />);
 
-    // getByRole — предпочтительный способ находить элементы:
-    // он проверяет то, что реально видит пользователь и screen-reader.
-    expect(
-      screen.getByRole('heading', { name: /здравствуйте, гость/i })
-    ).toBeInTheDocument();
+    const incButton = screen.getByRole('button', { name: 'Увеличить' });
 
-    expect(screen.getByRole('button', { name: /войти/i })
-      ).toBeInTheDocument();
+    await user.click(incButton);
+    await user.click(incButton);
+
+    expect(screen.getByText('2')).toBeInTheDocument();
   });
 
-  test('показывает персональное приветствие, если имя передано', () => {
-    render(<Greeting name="Анна" />);
+  test('уменьшает счётчик с заданным шагом', async () => {
+    const user = userEvent.setup();
+    render(<Counter initial={10} step={5} />);
 
-    expect(
-      screen.getByRole('heading', { name: 'Привет, Анна!' })
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Уменьшить' }));
 
-    expect(
-      screen.getByRole('button', { name: /перейти в профиль/i })
-    ).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
   });
 
-  test('queryBy — правильный способ проверить ОТСУТСТВИЕ элемента', () => {
-    render(<Greeting name="Анна" />);
+  test('кнопка "Сбросить" неактивна, пока значение не изменилось', async () => {
+    const user = userEvent.setup();
+    render(<Counter initial={3} />);
 
-    // getBy* выбросит ошибку, если элемент не найден — для проверки
-    // отсутствия используем queryBy*, который вернёт null.
-    expect(screen.queryByText(/войдите, чтобы увидеть/i)
-      ).not.toBeInTheDocument();
-  });
+    const resetButton = screen.getByRole('button', { name: 'Сбросить' });
+    expect(resetButton).toBeDisabled();
 
-  test(
-    'data-testid — запасной вариант, когда нет доступной роли/текста', 
-  () => {
-    render(<Greeting />);
-    expect(screen.getByTestId('greeting-card')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Увеличить' }));
+    expect(resetButton).toBeEnabled();
+
+    await user.click(resetButton);
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(resetButton).toBeDisabled();
   });
 });
+
 ```
 
 ---
