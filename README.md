@@ -12,8 +12,8 @@ CRA уже включает Jest и `@testing-library/react` "из коробк�
 
 | № | Урок | Тема | Файлы |
 |---|------|------|-------|
-| 1 | **👉 Базовый рендеринг и запросы** | `render`, `screen`, `getBy/queryBy/findBy` | `components/greeting/Greeting.*` |
-| 2 | **Пользовательские взаимодействия** | `userEvent`, клики, состояние | `components/counter/Counter.*` |
+| 1 | **Базовый рендеринг и запросы** | `render`, `screen`, `getBy/queryBy/findBy` | `components/greeting/Greeting.*` |
+| 2 | **👉 Пользовательские взаимодействия** | `userEvent`, клики, состояние | `components/counter/Counter.*` |
 | 3 | **Асинхронность и моки** | `findBy`, `waitFor`, `jest.mock`, `fetch` | `components/userProfile/UserProfile.*` |
 | 4 | **Формы и валидация** | контролируемые поля, `jest.fn()` | `components/loginForm/LoginForm.*` |
 | 5 | **Context и кастомные хуки** | `Provider`, `wrapper`, `renderHook` | `components/theme/Theme*` |
