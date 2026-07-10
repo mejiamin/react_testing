@@ -1,9 +1,10 @@
-import { Greeting } from './components';
+import { Counter } from './components';
+import styles from './App.module.css'
 
 export const App = () => {
   return (
-    <div className="App">
-      <Greeting />
+    <div className={styles.app}>
+      <Counter />
     </div>
   );
 }
