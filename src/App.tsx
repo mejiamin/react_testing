@@ -1,9 +1,10 @@
-import { Greeting } from './components';
+import { UserProfile } from './components';
+import styles from './App.module.css'
 
 export const App = () => {
   return (
-    <div className="App">
-      <Greeting />
+    <div className={styles.app}>
+      <UserProfile userId={1} />
     </div>
   );
 }
